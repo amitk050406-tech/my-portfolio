@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}</style>
+<title>Solar System Portfolio</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Figtree:wght@400;600&display=swap">
+<style>
+/* Layout: fixed 3D orbit behind a single scrolling column; each project is a solid in orbit */
+:root{color-scheme:dark;--bg:#0b1030;--panel:rgba(22,30,72,.82);--fg:#eef0ff;--mute:#a9b0d8;--line:#333d7a;--a:#ffc857;--b:#5ee0d0}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font:16px/1.65 Figtree,system-ui,sans-serif}
+#scene{position:fixed;inset:0;width:100%;height:100%;z-index:0;touch-action:pan-y;cursor:grab}
+main,nav{position:relative;z-index:1;max-width:1040px;margin:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{pointer-events:none}main>section>*,main>.model{pointer-events:auto}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px;padding-block:16px}
+nav a{color:var(--mute);text-decoration:none}nav a:hover{color:var(--a)}
+h1,h2,h3{font-family:Unbounded,system-ui,sans-serif;line-height:1.2;margin:0 0 12px;text-wrap:balance}
+h1{font-size:clamp(2rem,7vw,4rem)}h2{font-size:1.6rem}h3{font-size:1.05rem}
+section{padding-block:56px;scroll-margin-top:8px}
+.hero{min-height:560px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.hero p{max-width:34ch;font-size:1.15rem;color:var(--mute);text-shadow:0 0 8px var(--bg)}
+.role{color:var(--b);font-weight:600}
+.btn{display:inline-block;font:600 15px Figtree,sans-serif;padding:10px 20px;border-radius:99px;border:1px solid var(--a);background:var(--a);color:var(--bg);text-decoration:none;cursor:pointer;margin:0 8px 8px 0}
+.btn.ghost{background:transparent;color:var(--a)}
+:focus-visible{outline:2px solid var(--b);outline-offset:3px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px}
+.card{transition:transform .15s,border-color .2s;transform-style:preserve-3d}
+.card.on{border-color:var(--a)}
+.card img{width:100%;border-radius:8px;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:12px 0;list-style:none}
+.chips li{border:1px solid var(--line);border-radius:99px;padding:2px 12px;font-size:14px}
+a{color:var(--b)}.mute{color:var(--mute)}
+.row{margin-bottom:14px}
+#sky,#meteors{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#sky{z-index:0}#meteors{z-index:0}
+nav a,.btn,.chips li{display:inline-block;transition:transform .2s}
+nav a:hover,nav a:focus-visible,.btn:hover,.btn:focus-visible{transform:scale(1.2)}
+.opens{cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s}
+.opens:hover,.opens:focus-visible{transform:scale(1.06);border-color:var(--a);box-shadow:0 0 32px rgba(255,200,87,.45);position:relative;z-index:2}
+.opens>:not(h2):not(h3):not(.hint){display:none}
+.opens>h2,.opens>h3{margin:0}.hint{color:var(--b);font-size:14px;margin-top:8px}
+dialog{width:min(560px,calc(100% - 32px));max-height:80%;overflow:auto;background:#141c48;color:var(--fg);border:1px solid var(--a);border-radius:18px;padding:22px;overflow-wrap:anywhere}
+dialog::backdrop{background:rgba(3,5,20,.7)}dialog[open]{animation:pop .3s ease-out}
+dialog img{max-width:100%}dialog .hint{display:none}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){dialog[open]{animation:none}}
+.cform{display:grid;gap:10px;margin-top:16px}.cform input,.cform textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+.model{height:300px;touch-action:pan-y;cursor:grab}
+section{padding-block:24px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.card{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas><canvas id="meteors" aria-hidden="true"></canvas>
+<canvas id="scene" aria-label="Solar system. Drag to rotate. Click a planet to open a project, or the sun to read about me."></canvas>
+<dialog id="box"><button class="btn" id="shut">Close</button><div id="inside"></div></dialog>
+<nav><a href="#about">About</a><a href="#skills">Skills</a><a href="#projects">Projects</a><a href="#experience">Experience</a><a href="#education">Education</a><a href="#contact">Contact</a></nav>
+<main id="app"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ============================================================
+   EDIT YOUR PORTFOLIO HERE. Everything on the page comes from this block.
+   Add an item: copy one {...} line, paste it below, keep the comma.
+   ============================================================ */
+const DATA = {
+  name: "Amit Kumar",
+  role: "Web Developer, AI, ML, DL",
+  tagline: "This is My Portfolio. It will Help You to Know About Me",
+  about: "Hello, This is Amit Kumar. My currently work on going on Web Development and AI, ML related Projects. I will make an AI Agent that will operate my most of the Works.",
+  skills: {
+    "Core": ["Web Development","Python","Java","AI","ML","DL","C++","C"],
+    "Tools": ["GitHub","Claude","Gemini","Canva"],
+    "Soft skills": ["Communication","Teamwork","Problem solving","Leadership","Presentation Skills","Email Etiquette","Telephone Etiquette","Stand Out in Group Discussions"]
+  },
+  // image: "photo.jpg" (file next to this page) or "" for none. link: "https://..." or ""
+  projects: [
+    {title:"Buyers",   text:"Help in online Shoping, People can buy anything they would like to buy. Everyone can reach and Purchase.", tags:["Tag","Tag"], image:"", link:""},
+    {title:"Desua Public Library",   text:"Manage Library all Works, From entry Point to Exit Point. It will will help Library assistent to manage library time-table, Books, students incoming & outgoing time through QR code on ID Card.", tags:["Tag","Tag"], image:"", link:""},
+    {title:"Project Tiger", text:"It help to know about tigers situation in india.", tags:["Tag","Tag"], image:"", link:""},
+  ],
+  experience: [
+    {title:"Internship, Sysslan IT Solutions", when:"October,2026", text:"I created E-Commerce Website. I have applied my skills practically on this Project."},
+  ],
+  education: [
+    {title:"Matriculation, U. M. V. Gawpur", when:"2021-2023", text:"85.8%"},
+    {title:"Matriculation", when:"2023", text:"B.S.E.B., Patna"},
+
+    {title:"Intermidiate, R. U. M. V. Hasauli Kothi, Samastipur", when:"2023-2025", text:"78.6%"},
+    {title:"Intermidiate", when:"2025", text:"B.S.E.B., Patna"},
+  
+    {title:"B.SC(Hons) CS & AI, Central University of Andhra Pradesh", when:"2025-2029", text:"I Semester - 7.4 S.G.P.A.\nII Semester - 7.4 S.G.P.A.\nIII Semester - 8.2 S.G.P.A."},
+    {title:"B.SC(Hons) CS & AI", when:"2029", text:"C.U.A.P."},
+  ],
+  contact: {email:"amitk050406@gmail.com", location:"Samastipur, Bihar, India"},
+  links: {GitHub:"https://github.com/amitk050406-tech", LinkedIn:"https://www.linkedin.com/in/amit-kumar-557a90394?utm_source=share_via&utm_content=profile&utm_medium=member_android", Resume:""}   // paste full https:// addresses
+};
+/* ====================== end of editable part ====================== */
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const chips = a => `<ul class="chips">${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+const ext = (u,t) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : "";
+const list = a => a.map(e=>`<div class="panel row"><h3>${esc(e.title)}</h3><div class="role">${esc(e.when)}</div><div style="white-space:pre-line">${esc(e.text)}</div></div>`).join("");
+document.getElementById("app").innerHTML = `
+<section class="hero"><h1>${esc(DATA.name)}</h1><div class="role">${esc(DATA.role)}</div><p>${esc(DATA.tagline)}</p>
+<div><a class="btn" href="#projects">See projects</a><a class="btn ghost" href="#contact">Contact me</a></div>
+<p style="font-size:14px">Drag to spin the solar system. Click the sun for About, or a planet for a project.</p></section>
+<section id="about"><div class="panel"><h2>About</h2><p>${esc(DATA.about)}</p></div></section>
+<div class="model" data-model="galaxy" aria-hidden="true"></div>
+<section id="skills"><h2>Skills</h2><div class="grid">${Object.entries(DATA.skills).map(([k,v])=>`<div class="panel card"><h3>${esc(k)}</h3>${chips(v)}</div>`).join("")}</div></section>
+<div class="model" data-model="rocket" aria-hidden="true"></div>
+<section id="projects"><h2>Projects</h2><div class="grid">${DATA.projects.map((p,i)=>`<article class="panel card" id="p${i}" tabindex="-1">${p.image?`<img src="${esc(p.image)}" alt="${esc(p.title)}">`:""}<h3>${esc(p.title)}</h3><p>${esc(p.text)}</p>${chips(p.tags)}${ext(p.link,"View project")}</article>`).join("")}</div></section>
+<div class="model" data-model="station" aria-hidden="true"></div>
+<section id="experience"><h2>Experience</h2>${list(DATA.experience)}</section>
+<div class="model" data-model="blackhole" aria-hidden="true"></div>
+<section id="education"><h2>Education and certificates</h2>${list(DATA.education)}</section>
+<div class="model" data-model="satellite" aria-hidden="true"></div>
+<section id="contact"><div class="panel"><h2>Contact</h2><p>Email: <span id="mail">${esc(DATA.contact.email)}</span><br>Location: ${esc(DATA.contact.location)}</p>
+<button class="btn" id="copy">Copy email</button>
+<form class="cform"><h3>Send me a message</h3>
+<input name="name" placeholder="Your name" aria-label="Your name" required maxlength="100">
+<input name="email" type="email" placeholder="Your email" aria-label="Your email" required maxlength="200">
+<textarea name="message" placeholder="Your message" aria-label="Your message" rows="4" required maxlength="3000"></textarea>
+<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
+<button class="btn">Send message</button><p role="status"></p></form><p>${Object.entries(DATA.links).map(([k,v])=>v?ext(v,k):`<span class="mute">${esc(k)} (add link)</span>`).join(" &nbsp; ")}</p></div></section>`;
+
+document.getElementById("copy").onclick = e => {
+  const fail = () => { getSelection().selectAllChildren(document.getElementById("mail")); e.target.textContent="Email selected, copy it"; };
+  navigator.clipboard ? navigator.clipboard.writeText(DATA.contact.email).then(()=>e.target.textContent="Copied",fail) : fail();
+};
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const box=document.getElementById("box"), inside=document.getElementById("inside");
+function openPanel(el){ if(!el) return; inside.innerHTML=el.innerHTML; inside.querySelectorAll("[id]").forEach(n=>{n.dataset.id=n.id;n.removeAttribute("id");}); box.showModal(); box.scrollTop=0; }
+document.getElementById("shut").onclick=()=>box.close();
+box.onclick=e=>{
+  if(e.target===box) return box.close();
+  if(e.target.dataset.id==="copy"){ const m=inside.querySelector('[data-id="mail"]');
+    const fail=()=>{getSelection().selectAllChildren(m);e.target.textContent="Email selected, copy it";};
+    navigator.clipboard?navigator.clipboard.writeText(DATA.contact.email).then(()=>e.target.textContent="Copied",fail):fail(); }
+};
+box.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const f=e.target, out=f.querySelector('[role="status"]'), btn=f.querySelector("button");
+  btn.disabled=true; out.textContent="Sending...";
+  try{
+    const r=await fetch("/api/contact",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(f)))});
+    const d=await r.json(); out.textContent=d.message; if(r.ok) f.reset();
+  }catch{ out.textContent="Could not send. Please email me directly."; }
+  btn.disabled=false;
+});
+document.querySelectorAll("main .panel").forEach(p=>{
+  p.classList.add("opens"); p.tabIndex=0; p.setAttribute("role","button");
+  p.insertAdjacentHTML("beforeend",'<div class="hint">Click to open</div>');
+  p.onclick=()=>openPanel(p);
+  p.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openPanel(p);}};
+});
+
+/* ---------- Milky Way + shooting stars ---------- */
+(function(){
+  const sky=document.getElementById("sky"), met=document.getElementById("meteors"), s=sky.getContext("2d"), m=met.getContext("2d");
+  let W,H,list=[];
+  const rnd=Math.random, gauss=()=>(rnd()+rnd()+rnd()-1.5)/1.5;
+  function glow(x,y,r,c){const g=s.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,"transparent");s.fillStyle=g;s.fillRect(x-r,y-r,r*2,r*2);}
+  function paint(){
+    W=innerWidth;H=innerHeight;sky.width=met.width=W;sky.height=met.height=H;
+    s.fillStyle="#04061a";s.fillRect(0,0,W,H);
+    const L=Math.hypot(W,H), band=Math.min(W,H)*.22;
+    s.save();s.translate(W/2,H/2);s.rotate(-.6);
+    const cols=["rgba(110,90,220,.10)","rgba(70,130,220,.08)","rgba(220,120,180,.07)","rgba(255,220,180,.07)"];
+    for(let i=0;i<220;i++) glow((rnd()-.5)*L,gauss()*band,30+rnd()*90,cols[i%4]);
+    glow(0,0,band*1.6,"rgba(255,215,170,.28)");
+    for(let i=0;i<70;i++) glow((rnd()-.5)*L,gauss()*band*.35,10+rnd()*38,"rgba(4,4,18,.35)");
+    for(let i=0;i<3500;i++){s.fillStyle=`rgba(${220+rnd()*35|0},${220+rnd()*35|0},255,${.2+rnd()*.7})`;const z=rnd()<.02?2:1;s.fillRect((rnd()-.5)*L,gauss()*band*1.3,z,z);}
+    s.restore();
+    for(let i=0;i<500;i++){s.fillStyle=`rgba(255,255,255,${rnd()*.8})`;const z=rnd()<.04?2:1;s.fillRect(rnd()*W,rnd()*H,z,z);}
+  }
+  paint();addEventListener("resize",paint);
+  if(still) return;
+  let next=0;
+  (function frame(t){
+    m.clearRect(0,0,W,H);
+    if(scrollY>120&&t>next){list.push({x:rnd()*W*1.2,y:rnd()*H*.5-40,v:9+rnd()*7,a:1});next=t+200+rnd()*500;}
+    list=list.filter(o=>{o.x-=o.v;o.y+=o.v*.6;o.a-=.012;
+      const g=m.createLinearGradient(o.x,o.y,o.x+o.v*12,o.y-o.v*7.2);g.addColorStop(0,`rgba(255,255,255,${Math.max(o.a,0)})`);g.addColorStop(1,"transparent");
+      m.strokeStyle=g;m.lineWidth=2;m.beginPath();m.moveTo(o.x,o.y);m.lineTo(o.x+o.v*12,o.y-o.v*7.2);m.stroke();return o.a>0;});
+    requestAnimationFrame(frame);
+  })(0);
+})();
+
+/* ---------- 3D scene ---------- */
+(function(){
+  const canvas=document.getElementById("scene");
+  const hide=()=>document.querySelectorAll(".model").forEach(m=>m.hidden=true);
+  if(!window.THREE) return hide();
+  let renderer; try{ renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true}); }catch(e){ return hide(); }
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(50,1,.1,100), world=new THREE.Group();
+  scene.add(world, new THREE.AmbientLight(0x8890ff,.6));
+  const sun=new THREE.DirectionalLight(0xffffff,.9); sun.position.set(3,5,6); scene.add(sun);
+  world.scale.setScalar(.7);
+  function banded(a,b){const c=document.createElement("canvas");c.width=128;c.height=64;const x=c.getContext("2d");x.fillStyle=a;x.fillRect(0,0,128,64);
+    x.fillStyle=b;for(let i=0;i<14;i++){x.globalAlpha=.25+Math.random()*.5;x.fillRect(Math.random()*128-20,Math.random()*64,30+Math.random()*100,2+Math.random()*6);}return new THREE.CanvasTexture(c);}
+  const parts=[], nodes=[];
+  function arrive(o,k){ // each part starts far away in a different direction
+    const a=k*2.4, from=new THREE.Vector3(Math.cos(a)*16, (k%3-1)*9, Math.sin(a)*12); parts.push({o,from,delay:k*.12}); return o; }
+  const sun3=new THREE.Group(), sunBall=new THREE.Mesh(new THREE.SphereGeometry(.85,32,24),new THREE.MeshBasicMaterial({map:banded("#ffb32e","#ff6a1a")}));
+  sun3.add(sunBall, new THREE.Mesh(new THREE.SphereGeometry(1.05,32,24),new THREE.MeshBasicMaterial({color:0xffa726,transparent:true,opacity:.22,depthWrite:false})));
+  sunBall.userData={owner:sun3,open:()=>openPanel(document.querySelector("#about .panel"))};
+  nodes.push(sunBall); world.add(arrive(sun3,0)); world.add(new THREE.PointLight(0xffd9a0,1.2,20));
+  // Mercury to Neptune: colour, second colour, size, orbit radius (not to scale)
+  const P=[["#a8a29e","#6b625c",.14,1.4],["#e8c27a","#b9853f",.22,1.85],["#3b82f6","#34b36b",.24,2.35],["#e0623c","#8f3320",.19,2.8],
+           ["#d9b38c","#9a6a45",.52,3.55],["#e9d29a","#b79a5e",.43,4.4],["#8fe3e0","#5bb8c4",.31,5.05],["#4a6cf0","#2c3f9e",.3,5.65]];
+  const planets=P.map(([a,b,size,R],i)=>{
+    const g=new THREE.Group(), ball=new THREE.Mesh(new THREE.SphereGeometry(size,28,20),new THREE.MeshStandardMaterial({map:banded(a,b),roughness:.8}));
+    g.add(ball);
+    if(i===5){const r=new THREE.Mesh(new THREE.TorusGeometry(size*1.7,size*.22,2,48),new THREE.MeshBasicMaterial({color:0xd8c28f}));r.rotation.x=1.35;g.add(r);}
+    const n=DATA.projects.length;
+    ball.userData={owner:g,open:()=>n&&openPanel(document.getElementById("p"+(i%n)))};
+    nodes.push(ball);
+    const orbit=new THREE.Mesh(new THREE.TorusGeometry(R,.007,4,128),new THREE.MeshBasicMaterial({color:0x6673c8,transparent:true,opacity:.55}));
+    orbit.rotation.x=Math.PI/2; world.add(arrive(orbit,i+9)); world.add(g); arrive(g,i+1);
+    return {g,ball,R,angle:i*2.1,speed:.012/Math.sqrt(R),home:new THREE.Vector3()};
+  });
+  const rocks=new THREE.Group(), rg=new THREE.DodecahedronGeometry(.035), rm=new THREE.MeshStandardMaterial({color:0x9d8f80});
+  for(let i=0;i<140;i++){const r=new THREE.Mesh(rg,rm),a=Math.random()*Math.PI*2,d=3.03+Math.random()*.2;r.position.set(Math.cos(a)*d,(Math.random()-.5)*.1,Math.sin(a)*d);rocks.add(r);}
+  world.add(arrive(rocks,18));
+  let hovered=null, began=null;
+
+  let wide=true;
+  function size(){ const w=canvas.clientWidth,h=canvas.clientHeight; renderer.setSize(w,h,false); cam.aspect=w/h; wide=w>800;
+    world.scale.setScalar(wide?.7:.52); cam.position.set(0,1.8,wide?9:14); cam.lookAt(0,0,0); cam.updateProjectionMatrix(); }
+  addEventListener("resize",size); size();
+
+  let spin=0,tilt=.45,drag=null,moved=0;
+  const ray=new THREE.Raycaster(), mouse=new THREE.Vector2(9,9);
+  const hit=e=>{ mouse.set(e.clientX/canvas.clientWidth*2-1, -(e.clientY/canvas.clientHeight)*2+1); ray.setFromCamera(mouse,cam); const h=ray.intersectObjects(nodes)[0]; return h&&h.object; };
+  canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY};moved=0;};
+  addEventListener("pointerup",()=>drag=null); addEventListener("pointercancel",()=>drag=null);
+  canvas.onpointermove=e=>{ if(drag){ const dx=e.clientX-drag.x,dy=e.clientY-drag.y; spin+=dx*.008; tilt=Math.max(-.2,Math.min(1.2,tilt+dy*.004)); moved+=Math.abs(dx)+Math.abs(dy); drag={x:e.clientX,y:e.clientY}; }
+    hovered=hit(e)||null; canvas.style.cursor=hovered?"pointer":"grab"; };
+  canvas.onpointerleave=()=>hovered=null;
+  canvas.onclick=e=>{ const h=hit(e); if(h&&moved<=8) h.userData.open(); };
+
+  /* ---------- models between titles ---------- */
+  const mats={};
+const mat=c=>mats[c]||(mats[c]=new THREE.MeshStandardMaterial({color:c,flatShading:true,roughness:.65}));
+function add(p,geo,c,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat(c));m.position.set(x,y,z);p.add(m);return m;}
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d), ball=r=>new THREE.SphereGeometry(r,14,10),
+      cyl=(a,b,h,n=14)=>new THREE.CylinderGeometry(a,b,h,n), cone=(r,h,n=8)=>new THREE.ConeGeometry(r,h,n);
+
+function rocket(){const g=new THREE.Group();add(g,cyl(.3,.34,.9),0xfff7ee);add(g,cone(.3,.5,14),0xff5d73,0,.7);add(g,ball(.13),0x4cc9f0,0,.1,.28);
+  [-1,1].forEach(s=>add(g,box(.28,.4,.08),0xff5d73,s*.38,-.35));add(g,cone(.18,.4),0xffd166,0,-.65).rotation.x=Math.PI;return g;}
+
+const spinners=[];
+const MODELS={
+ galaxy(g){const w=new THREE.Group(), pos=[], col=[], c=new THREE.Color();
+   for(let i=0;i<2600;i++){const d=Math.pow(Math.random(),.7)*2, a=(i%3)*Math.PI*2/3+d*2.4+(Math.random()-.5)*.55;
+     pos.push(Math.cos(a)*d,(Math.random()-.5)*.22*(1-d/2.4),Math.sin(a)*d);
+     c.set(d<.5?0xffe2a8:i%2?0x8fb4ff:0xd28cff); col.push(c.r,c.g,c.b);}
+   const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));geo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+   w.add(new THREE.Points(geo,new THREE.PointsMaterial({size:.05,vertexColors:true})));
+   w.add(new THREE.Mesh(ball(.22),new THREE.MeshBasicMaterial({color:0xfff1c9})));
+   w.rotation.x=.25;const turn=new THREE.Group();turn.add(w);g.add(turn);spinners.push([turn,"y",.006]);},
+ rocket(g){const r=rocket();r.scale.setScalar(1.6);r.rotation.z=-.55;g.add(r);
+   const moon=new THREE.Group();add(moon,ball(.28),0xc9c9d6,1.7,0,0);g.add(moon);spinners.push([moon,"y",.018]);},
+ station(g){const w=new THREE.Group();add(w,new THREE.TorusGeometry(1.15,.17,10,40),0xdfe4f5);add(w,ball(.38),0x9db4ff);
+   [0,1,2].forEach(i=>add(w,box(2.3,.08,.08),0xdfe4f5).rotation.z=i*Math.PI/3);
+   const hub=new THREE.Group();hub.add(w);g.add(hub);spinners.push([w,"z",.008]);
+   [-1,1].forEach(x=>{add(g,box(.7,.04,.04),0xdfe4f5,x*1.5,0);add(g,box(.5,1.2,.05),0x3a5bd9,x*1.95,0);});},
+ blackhole(g){const w=new THREE.Group();
+   const glow=(r,t,c,o)=>w.add(new THREE.Mesh(new THREE.TorusGeometry(r,t,8,72),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false})));
+   glow(.95,.12,0xfff1c9,.95);glow(1.25,.17,0xffa23a,.75);glow(1.6,.18,0xd9487a,.45);glow(1.95,.15,0x6a5cff,.3);
+   w.children.forEach(m=>m.scale.z=.25);w.rotation.x=1.35;g.add(w);spinners.push([w,"z",.02]);
+   g.add(new THREE.Mesh(ball(.7),new THREE.MeshBasicMaterial({color:0x000000})));
+   g.add(new THREE.Mesh(new THREE.TorusGeometry(.73,.025,8,64),new THREE.MeshBasicMaterial({color:0xffd58a})));},
+ satellite(g){const w=new THREE.Group();add(w,box(.7,.8,.7),0xffc857);
+   [-1,1].forEach(x=>{add(w,box(.4,.06,.06),0xdfe4f5,x*.55);[0,1,2].forEach(k=>add(w,box(.38,.75,.04),0x3a5bd9,x*(.95+k*.42)));});
+   add(w,cone(.45,.3,20),0xdfe4f5,0,.72).rotation.x=Math.PI;add(w,cyl(.02,.02,.45),0xdfe4f5,0,.95);add(w,ball(.08),0xff5d73,0,1.2);
+   w.rotation.z=.25;g.add(w);spinners.push([w,"y",.012]);}
+};
+
+  const minis=[...document.querySelectorAll(".model")].map(el=>{
+    const sc=new THREE.Scene(), c=new THREE.PerspectiveCamera(40,1,.1,50), g=new THREE.Group(), turn=new THREE.Group();
+    sc.add(new THREE.HemisphereLight(0xeef0ff,0x333d7a,.9)); const l=new THREE.DirectionalLight(0xffffff,.7); l.position.set(3,5,6); sc.add(l);
+    const first=spinners.length; MODELS[el.dataset.model](g);
+        turn.add(g);
+    sc.add(turn); c.position.set(0,1.1,6.4); c.lookAt(0,0,0);
+    const o={el,sc,c,turn,spin:0,x:null,parts:spinners.slice(first)};
+    let travelled=0; o.size=1; el.style.cursor="pointer";
+    el.onpointerenter=()=>o.over=true; el.onpointerleave=()=>o.over=false;
+    el.onclick=()=>{ if(travelled>8) return; const sec=el.nextElementSibling, all=document.createElement("div");
+      all.innerHTML="<h2>"+esc(sec.id[0].toUpperCase()+sec.id.slice(1))+"</h2>"+[...sec.querySelectorAll(".panel")].map(p=>'<div class="row">'+p.innerHTML+'</div>').join(""); openPanel(all); };
+    el.onpointerdown=e=>{o.x=e.clientX;travelled=0;el.setPointerCapture(e.pointerId);};
+    el.onpointermove=e=>{if(o.x!==null){travelled+=Math.abs(e.clientX-o.x);o.spin+=(e.clientX-o.x)*.01;o.x=e.clientX;}};
+    el.onpointerup=el.onpointercancel=()=>o.x=null;
+    return o; });
+
+  (function frame(){
+    const s=Math.min(scrollY/innerHeight,1);
+    const now=performance.now(); if(began===null) began=now; const t=(now-began)/1000;
+    planets.forEach(p=>{ if(!still&&hovered!==p.ball) p.angle+=p.speed; p.ball.rotation.y+=still?0:.01; p.home.set(Math.cos(p.angle)*p.R,0,Math.sin(p.angle)*p.R); p.g.position.copy(p.home); });
+    if(!still){ sunBall.rotation.y+=.003; rocks.rotation.y+=.0008; if(!drag&&!hovered) spin+=.0006; }
+    parts.forEach(({o,from,delay})=>{ const k=still?1:Math.max(0,Math.min(1,(t-delay)/2.2)), e=1-Math.pow(1-k,3);
+      const target=planets.find(p=>p.g===o); if(!target) o.position.set(0,0,0);
+      o.position.lerpVectors(from, target?target.home:new THREE.Vector3(), e); });
+    nodes.forEach(n=>{ const g=n.userData.owner||n, want=hovered===n?(n===sunBall?1.2:1.7):1; g.scale.setScalar(g.scale.x+(want-g.scale.x)*.15); });
+    world.rotation.set(tilt,spin,0);
+    world.position.set(wide?2.4*(1-s):0, wide?0:-2.6*(1-s), 0);
+    world.position.y+=scrollY/innerHeight*6;
+    const W=canvas.clientWidth,H=canvas.clientHeight;
+    renderer.setScissorTest(false); renderer.setViewport(0,0,W,H); renderer.autoClear=true; renderer.render(scene,cam);
+    renderer.setScissorTest(true); renderer.autoClear=false;
+    minis.forEach(o=>{ const r=o.el.getBoundingClientRect(); if(r.bottom<0||r.top>H) return;
+      if(!still){ if(o.x===null) o.spin+=.006; o.parts.forEach(([p,a,v])=>p.rotation[a]+=v); }
+      o.size+=((o.over?1.25:1)-o.size)*.15; o.turn.scale.setScalar(o.size); o.turn.rotation.y=o.spin; o.c.aspect=r.width/r.height; o.c.updateProjectionMatrix();
+      renderer.setViewport(r.left,H-r.bottom,r.width,r.height); renderer.setScissor(r.left,H-r.bottom,r.width,r.height);
+      renderer.clearDepth(); renderer.render(o.sc,o.c); });
+    requestAnimationFrame(frame);
+  })();
+})();
+</script>
+</body>
+</html>
